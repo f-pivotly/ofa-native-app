@@ -1,17 +1,14 @@
 import { useState } from 'react'
-import { Box, Text, Group, Button, Table, Modal, TextInput, Checkbox, Badge } from '@mantine/core'
-import { IconPlus, IconRefresh, IconPencil, IconUserOff } from '@tabler/icons-react'
+import { Box, Text, Group, Button, Table, Modal, TextInput, Badge } from '@mantine/core'
+import { IconPlus, IconRefresh, IconPencil } from '@tabler/icons-react'
 import { useOfflinePersonRoster } from '../../hooks/useOfflinePersonRoster'
 import StatusPill from '../../components/StatusPill'
 import LoadingSpinner from '../../components/LoadingSpinner'
 
-// Bespoke Crew Roster page — OFFLINE_FIRST_PLAN.md §2. Deliberately not
-// built on DomainDataTable: that component hardcodes a `name` field and has
-// no hooks for per-row sync status or a cached-data banner.
 export default function CrewRosterPage({ domain, system, actions = [] }) {
   const isEnabled = (key) => {
     const match = actions.find((a) => a.action_key === key)
-    return match ? match.enabled : true // default to true if action not declared
+    return match ? match.enabled : true
   }
   const canCreate = isEnabled('create_record')
   const canUpdate = isEnabled('update_record')
@@ -27,19 +24,15 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
     statusByLocalId,
     createPerson,
     updatePerson,
-    deactivatePerson,
     retryFailed,
   } = useOfflinePersonRoster({ domain, system })
 
-  // Create modal
   const [createOpen, setCreateOpen] = useState(false)
   const [createName, setCreateName] = useState('')
 
-  // Edit modal
   const [editOpen, setEditOpen] = useState(false)
   const [editRow, setEditRow] = useState(null)
   const [editName, setEditName] = useState('')
-  const [editActive, setEditActive] = useState(true)
 
   async function handleCreate() {
     if (!createName.trim()) return
@@ -50,21 +43,19 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
 
   function openEdit(row) {
     setEditRow(row)
-    setEditName(row.full_name ?? '')
-    setEditActive(row.active !== false)
+    setEditName(row.name ?? '')
     setEditOpen(true)
   }
 
   async function handleEdit() {
     if (!editName.trim() || !editRow) return
-    await updatePerson(editRow.local_id, { full_name: editName.trim(), active: editActive })
+    await updatePerson(editRow.local_id, { name: editName.trim() })
     setEditOpen(false)
     setEditRow(null)
   }
 
   return (
     <Box style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 6, overflow: 'hidden', margin: 16 }}>
-      {/* Header */}
       <Box px={16} py={10} style={{ background: '#f9f9f9', borderBottom: '1px solid #ebebeb' }}>
         <Group justify="space-between" align="center">
           <Group gap={10}>
@@ -97,7 +88,6 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
         )}
       </Box>
 
-      {/* Body */}
       <Box p={16}>
         {loading && <LoadingSpinner py={24} />}
         {!loading && records.length === 0 && (
@@ -108,8 +98,7 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
             <Table striped highlightOnHover withTableBorder withColumnBorders style={{ fontSize: 12, minWidth: 400 }}>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th style={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: '0.5px', color: '#888', fontWeight: 700 }}>Full Name</Table.Th>
-                  <Table.Th style={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: '0.5px', color: '#888', fontWeight: 700 }}>Active</Table.Th>
+                  <Table.Th style={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: '0.5px', color: '#888', fontWeight: 700 }}>Name</Table.Th>
                   <Table.Th style={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: '0.5px', color: '#888', fontWeight: 700 }}>Status</Table.Th>
                   <Table.Th style={{ width: 80 }} />
                 </Table.Tr>
@@ -119,19 +108,13 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
                   const status = statusByLocalId[row.local_id] ?? 'Synced'
                   return (
                     <Table.Tr key={row.local_id}>
-                      <Table.Td style={{ color: '#333' }}>{row.full_name}</Table.Td>
-                      <Table.Td style={{ color: '#333' }}>{row.active === false ? 'No' : 'Yes'}</Table.Td>
+                      <Table.Td style={{ color: '#333' }}>{row.name}</Table.Td>
                       <Table.Td><StatusPill val={status} /></Table.Td>
                       <Table.Td>
                         <Group gap={6} justify="center">
                           {canUpdate && (
                             <Box onClick={() => openEdit(row)} style={{ cursor: 'pointer', color: '#888', display: 'flex', alignItems: 'center' }} title="Edit">
                               <IconPencil size={13} />
-                            </Box>
-                          )}
-                          {canUpdate && row.active !== false && (
-                            <Box onClick={() => deactivatePerson(row.local_id)} style={{ cursor: 'pointer', color: '#ef4444', display: 'flex', alignItems: 'center' }} title="Deactivate">
-                              <IconUserOff size={13} />
                             </Box>
                           )}
                           {status === 'Failed' && (
@@ -150,7 +133,6 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
         )}
       </Box>
 
-      {/* Add crew member modal */}
       <Modal
         opened={createOpen}
         onClose={() => { setCreateOpen(false); setCreateName('') }}
@@ -158,8 +140,8 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
         size="sm"
       >
         <TextInput
-          label="Full Name"
-          placeholder="Enter full name"
+          label="Name"
+          placeholder="Enter name"
           value={createName}
           onChange={(e) => setCreateName(e.currentTarget.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
@@ -174,7 +156,6 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
         </Group>
       </Modal>
 
-      {/* Edit crew member modal */}
       <Modal
         opened={editOpen}
         onClose={() => { setEditOpen(false); setEditRow(null) }}
@@ -182,18 +163,12 @@ export default function CrewRosterPage({ domain, system, actions = [] }) {
         size="sm"
       >
         <TextInput
-          label="Full Name"
+          label="Name"
           value={editName}
           onChange={(e) => setEditName(e.currentTarget.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleEdit()}
-          mb={12}
-          autoFocus
-        />
-        <Checkbox
-          label="Active"
-          checked={editActive}
-          onChange={(e) => setEditActive(e.currentTarget.checked)}
           mb={16}
+          autoFocus
         />
         <Group justify="flex-end">
           <Button variant="default" size="xs" onClick={() => { setEditOpen(false); setEditRow(null) }}>Cancel</Button>

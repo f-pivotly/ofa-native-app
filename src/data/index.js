@@ -1,29 +1,25 @@
 import axios from 'axios'
 import { requestNewToken, setAuthToken } from '../helpers/PivotlyHelpers'
 
-// ── API base derivation ──────────────────────────────────────────────────────
-// The Portal delivers this app in a blob-URL iframe, so relative/root-relative
-// URLs don't resolve — the API base must be the parent (Portal) origin plus
-// the apiBaseUrl path the Portal injects at runtime. Falls back to the old
-// hardcoded dev URL when running standalone (e.g. `npm run dev` outside the
-// Portal), so local dev is unaffected.
+const IS_LOCAL = false
+
 function resolveApiBase() {
   const runtimeConfig = window.__PIVOTLY_RUNTIME_CONFIG__;
   if (!runtimeConfig?.apiBaseUrl) {
     return import.meta.env.VITE_API_BASE_URL || 'https://dev.pivotly.com/vm/api/v3'
   }
 
-  let parentOrigin = ''
+  let parentOrigin
   try {
     parentOrigin = window.parent.location.origin
   } catch {
-    // Cross-origin parent — location access throws.
+    parentOrigin = ''
   }
   if (!parentOrigin && document.referrer) {
     try {
       parentOrigin = new URL(document.referrer).origin
     } catch {
-      // Malformed/empty referrer.
+      parentOrigin = ''
     }
   }
 
@@ -31,23 +27,17 @@ function resolveApiBase() {
     return import.meta.env.VITE_API_BASE_URL || 'https://dev.pivotly.com/vm/api/v3'
   }
 
-  // This Pivotly instance serves the API under /vm (confirmed against the
-  // real running app — e.g. https://dev.pivotly.com/vm/api/v3), but the
-  // runtime-injected apiBaseUrl does not reliably include that prefix.
-  // Ensure it's present rather than trusting the injected value as-is.
-  const apiPath = runtimeConfig.apiBaseUrl.startsWith('/vm')
+  const apiPath = IS_LOCAL
     ? runtimeConfig.apiBaseUrl
     : '/vm' + runtimeConfig.apiBaseUrl
 
   return parentOrigin + apiPath
 }
 
-// ── API config ────────────────────────────────────────────────────────────────
 export const API_BASE_URL = resolveApiBase()
 export const FILE_BASE_URL =
   import.meta.env.VITE_FILE_BASE_URL || 'http://localhost:3000/files'
 
-// ── Axios instance ────────────────────────────────────────────────────────────
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
@@ -55,10 +45,8 @@ export const api = axios.create({
 })
 
 
-// ── Bound token setter — callers pass just the token ────────────────────────
 export const applyAuthToken = (token) => setAuthToken(api, token)
 
-// ── Bound app-slug setter — sets x-app-slug on every outgoing request ────────
 export const applyAppSlug = (appSlug) => {
   if (appSlug) {
     api.defaults.headers.common['x-app-slug'] = appSlug
@@ -67,7 +55,6 @@ export const applyAppSlug = (appSlug) => {
   }
 }
 
-// ── 401 interceptor — delegates token refresh to tokenHelper ─────────────────
 api.interceptors.response.use(
   response => response,
   async error => {
@@ -86,7 +73,6 @@ api.interceptors.response.use(
   }
 )
 
-// ── API calls ─────────────────────────────────────────────────────────────────
 export async function fetchNavItems(appSlug) {
   const { data } = await api.get(`/native-apps/${appSlug}/resolve`)
   console.log('Fetched nav items:', data)
@@ -172,4 +158,3 @@ export async function deleteDomainRecord({ domain, system, appSlug, recordId }) 
   })
   return data
 }
-

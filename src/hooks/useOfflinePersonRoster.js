@@ -17,10 +17,6 @@ function nowIso() {
   return new Date().toISOString()
 }
 
-// Offline-first read/write for the Crew Roster page — OFFLINE_FIRST_PLAN.md
-// Phases 2 (cache-first read) and 3 (optimistic write + sync engine).
-// Bespoke to `ofa_person`'s two fields (full_name, active); Phase 4 is where
-// this gets generalized into a domain-agnostic hook, deliberately deferred.
 export function useOfflinePersonRoster({ domain, system }) {
   const { config } = useAppConfig()
   const appSlug = config.appSlug
@@ -42,24 +38,15 @@ export function useOfflinePersonRoster({ domain, system }) {
     setQueue(freshQueue)
   }, [])
 
-  // ── Sync engine (Phase 3 §"Sync engine — idempotency without a native
-  // upsert") — reads straight from IndexedDB rather than React state so a
-  // stale closure can never resurrect an item that was just resolved. ──────
   const syncOneItem = useCallback(async (item) => {
     try {
       if (item.op === 'create') {
-        // Idempotency check first — a prior attempt may have already landed
-        // (response lost, tab closed mid-request). No insert sent if so.
         const existingRes = await fetchDomainRecords({
           domain, system, appSlug, filters: { local_id: item.local_id },
         })
         const existingRecords = Array.isArray(existingRes) ? existingRes : (existingRes?.data ?? [])
         let serverRecord = existingRecords[0]
         if (!serverRecord) {
-          // NOTE: assumes createDomainRecord's response carries the created
-          // row under `.data` (matching the core-data-read convention this
-          // app already relies on elsewhere) — confirm against the real
-          // backend on first live test.
           const res = await createDomainRecord({ domain, system, appSlug, recordData: item.payload })
           serverRecord = res?.data ?? res
         }
@@ -67,8 +54,6 @@ export function useOfflinePersonRoster({ domain, system }) {
         await putPersonRecord({ ...local, ...serverRecord, local_id: item.local_id, _pending: false })
         await deleteQueueItem(item.local_id)
       } else if (item.op === 'update') {
-        // Updates only ever target rows that synced at least once, so a
-        // core_record_id (`id`) must already be on the local row.
         const local = (await getAllPersonRecords()).find((r) => r.local_id === item.local_id)
         if (!local?.id) throw new Error('Record has not synced yet — cannot update')
         await updateDomainRecord({ domain, system, appSlug, recordId: local.id, recordData: item.payload })
@@ -92,7 +77,7 @@ export function useOfflinePersonRoster({ domain, system }) {
     try {
       const items = await getAllQueueItems()
       for (const item of items) {
-        if (item.status === 'failed') continue // needs manual retry — see retryFailed
+        if (item.status === 'failed') continue
         await syncOneItem(item)
       }
     } finally {
@@ -101,10 +86,6 @@ export function useOfflinePersonRoster({ domain, system }) {
     }
   }, [domain, system, syncOneItem, refreshLocalState])
 
-  // ── Read path (Phase 2) — cache first, reconcile in background ───────────
-  // Written as a .then() chain rather than async/await — matching
-  // useDomainData.js's `load()` — so the promise's own state updates never
-  // read as synchronous-in-effect to the react-hooks lint rule.
   const reconcileFromNetwork = useCallback(() => {
     if (!domain || !system) return Promise.resolve()
     return fetchDomainRecords({ domain, system, appSlug })
@@ -120,7 +101,6 @@ export function useOfflinePersonRoster({ domain, system }) {
         setLastSyncedAt(nowIso())
       })
       .catch(() => {
-        // Offline or the request timed out — leave the cached view up.
         setCachedOnly(true)
       })
       .finally(() => {
@@ -136,9 +116,6 @@ export function useOfflinePersonRoster({ domain, system }) {
     return () => { mounted = false }
   }, [reconcileFromNetwork])
 
-  // ── Sync triggers (Phase 3 §5) — online event, periodic fallback, and
-  // once immediately on mount (covers "was already loaded/reopened while
-  // online with items still queued" rather than waiting on either of those). ─
   useEffect(() => {
     function handleOnline() {
       setIsOnline(true)
@@ -158,11 +135,10 @@ export function useOfflinePersonRoster({ domain, system }) {
     }
   }, [syncQueueNow])
 
-  // ── Write path (Phase 3 §"Write path") ────────────────────────────────────
-  const createPerson = useCallback(async (fullName) => {
+  const createPerson = useCallback(async (name) => {
     const local_id = crypto.randomUUID()
-    const payload = { full_name: fullName, active: true, local_id }
-    await putPersonRecord({ local_id, full_name: fullName, active: true, _pending: true })
+    const payload = { name, local_id }
+    await putPersonRecord({ local_id, name, _pending: true })
     await enqueueSync({ local_id, op: 'create', payload, status: 'pending', attempts: 0, created_at: nowIso() })
     await refreshLocalState()
     if (navigator.onLine) syncQueueNow()
@@ -177,11 +153,6 @@ export function useOfflinePersonRoster({ domain, system }) {
     if (navigator.onLine) syncQueueNow()
   }, [refreshLocalState, syncQueueNow])
 
-  const deactivatePerson = useCallback(
-    (localId) => updatePerson(localId, { active: false }),
-    [updatePerson],
-  )
-
   const retryFailed = useCallback(async (localId) => {
     const items = await getAllQueueItems()
     const item = items.find((i) => i.local_id === localId)
@@ -191,7 +162,6 @@ export function useOfflinePersonRoster({ domain, system }) {
     syncQueueNow()
   }, [refreshLocalState, syncQueueNow])
 
-  // ── Derived per-row status (§13 UI states: synced / pending / failed) ────
   const statusByLocalId = {}
   for (const item of queue) {
     statusByLocalId[item.local_id] = item.status === 'failed' ? 'Failed' : 'Pending'
@@ -210,7 +180,6 @@ export function useOfflinePersonRoster({ domain, system }) {
     statusByLocalId,
     createPerson,
     updatePerson,
-    deactivatePerson,
     retryFailed,
     reload: reconcileFromNetwork,
   }
