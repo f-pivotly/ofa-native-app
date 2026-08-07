@@ -1,7 +1,3 @@
-// Minimal promise-based IndexedDB wrapper — same style as
-// offline-first-approach/idb-app-src/src/db.js, extended to the three stores
-// from OFFLINE_FIRST_PLAN.md §4 (Phase 1 — local persistence layer).
-
 const DB_NAME = 'ofa-offline-db'
 const VERSION = 1
 
@@ -44,10 +40,6 @@ function wrap(req) {
   })
 }
 
-// ── records_ofa_person ───────────────────────────────────────────────────────
-// Every row — synced or not — has a stable client-generated `local_id`.
-// Synced rows also carry the server's `core_record_id`.
-
 export async function putPersonRecord(record) {
   const db = await openDB()
   return wrap(store(db, STORE_RECORDS, 'readwrite').put(record))
@@ -63,10 +55,6 @@ export async function deletePersonRecord(localId) {
   return wrap(store(db, STORE_RECORDS, 'readwrite').delete(localId))
 }
 
-// ── sync_queue ────────────────────────────────────────────────────────────────
-// One entry per pending mutation:
-// { local_id, op: 'create'|'update', payload, status, attempts, created_at }
-
 export async function enqueueSync(item) {
   const db = await openDB()
   return wrap(store(db, STORE_QUEUE, 'readwrite').put(item))
@@ -81,9 +69,6 @@ export async function deleteQueueItem(localId) {
   const db = await openDB()
   return wrap(store(db, STORE_QUEUE, 'readwrite').delete(localId))
 }
-
-// ── app_shell_cache ───────────────────────────────────────────────────────────
-// Fixed-key store: last-known APP_CONFIG, nav, page-resolve response.
 
 export async function setShellCache(key, value) {
   const db = await openDB()

@@ -28,8 +28,6 @@ export function usePageDetails() {
         })
         .catch((err) =>
           getShellCache(pageCacheKey(pageSlug)).then((cached) => {
-            // Fall back to the last-known-good resolve for this page rather
-            // than the blocking error screen (OFFLINE_FIRST_PLAN.md §8).
             if (cached) {
               setPageData(cached);
               setFromCache(true);

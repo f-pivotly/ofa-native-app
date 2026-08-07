@@ -22,9 +22,6 @@ export function useNav() {
       })
       .catch((err) =>
         getShellCache(NAV_CACHE_KEY).then((cached) => {
-          // Fall back to the last-known-good nav rather than blocking on a
-          // dropped connection (OFFLINE_FIRST_PLAN.md §8) — but a malformed
-          // or empty cache isn't better than the current error state.
           if (cached?.length) {
             setNavItems(cached);
             setFromCache(true);

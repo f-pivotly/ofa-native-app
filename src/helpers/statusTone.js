@@ -1,5 +1,3 @@
-// Maps this module's semantic tone names to the theme's status-trio keys
-// (theme.other.status: pass/warn/fail/review/na — see src/theme/index.js).
 export const TONE_STATUS_KEY = {
   positive: 'pass',
   negative: 'fail',

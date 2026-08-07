@@ -4,11 +4,8 @@ import SafeError from "../../components/SafeError";
 import FallbackPage from "./FallbackPage";
 import CrewRosterPage from "./CrewRosterPage";
 
-// The app-page slug configured in the Portal for the Crew Roster page
-// (OFFLINE_FIRST_PLAN.md §2).
 const CREW_ROSTER_PAGE_SLUG = "apg-ofa_person";
 
-// ── Main component ────────────────────────────────────────────────────────────
 export default function PageContent({
   pageData,
   loading,
@@ -16,13 +13,11 @@ export default function PageContent({
   slug,
   onRetry,
 }) {
-  // The API wraps in { result, data: { page, claims, data_access, actions } }
   const inner = pageData?.data || pageData;
   const { page, claims, data_access, actions } = inner ?? {};
 
   if (!pageData) return null;
 
-  // Empty — nothing selected yet
   if (!slug && !loading) {
     return (
       <Center
@@ -40,7 +35,6 @@ export default function PageContent({
     );
   }
 
-  // Loading
   if (loading) {
     return (
       <Center
@@ -59,7 +53,6 @@ export default function PageContent({
     );
   }
 
-  // Error
   if (error) {
     return (
       <Center
@@ -103,7 +96,6 @@ export default function PageContent({
     { key: "actions", title: "Actions", data: actions },
   ];
 
-  // ============================ Crew Roster (bespoke) ==================
   if (slug === CREW_ROSTER_PAGE_SLUG) {
     const personSource = domainSources[0];
     return (
@@ -115,10 +107,6 @@ export default function PageContent({
     );
   }
 
-  // ============================ Fallback Page ==================
-  // Every other page still renders through the generic fallback (page
-  // definition + data-access domain grids) until it needs custom UI, at
-  // which point add a branch here the same way Crew Roster did above.
   return (
     <FallbackPage
       page={page}

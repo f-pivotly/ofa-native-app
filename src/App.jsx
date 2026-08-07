@@ -25,12 +25,8 @@ export default function App() {
     fromCache: pageFromCache,
   } = usePageDetails();
 
-  // Phase 5 (OFFLINE_FIRST_PLAN.md §8) — true whenever any part of the shell
-  // (config, nav, or the active page) is showing a cached response instead
-  // of a fresh one.
   const usingCachedShell = configFromCache || navFromCache || pageFromCache;
 
-  // ── Waiting for APP_CONFIG from parent ────────────────────────────────────
   if (!ready && !configError) {
     return (
       <Center
@@ -49,7 +45,6 @@ export default function App() {
     );
   }
 
-  // ── Config error ──────────────────────────────────────────────────────────
   if (configError) {
     return (
       <Center
@@ -70,7 +65,6 @@ export default function App() {
     );
   }
 
-  // ── Waiting for the required-picklist catalog to load ─────────────────────
   if (picklistsLoading) {
     return (
       <Center
@@ -89,8 +83,6 @@ export default function App() {
     );
   }
 
-  // ── One or more required picklists failed to load — block the app rather
-  // than render decision-critical surfaces with unknown/incomplete state ────
   if (missingPicklists.length > 0) {
     return (
       <Center
@@ -111,7 +103,6 @@ export default function App() {
     );
   }
 
-  // ── Derive active nav item from URL, fall back to default ─────────────────
   const activeItem =
     menuItems.find((n) => n.path === pathname) ?? defaultItem ?? null;
 
